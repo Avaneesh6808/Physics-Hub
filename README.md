@@ -1,0 +1,169 @@
+# Physics Hub
+
+A multi-page Django website for space physics, class-level physics, electronic components, interactive demos, quizzes, and student project work.
+
+## Run it
+
+~~~
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py import_project_library
+python manage.py runserver
+~~~
+
+Then open http://127.0.0.1:8000/.
+
+The first migration creates the SQLite database. The import command loads the original 109-guide project catalog across 12 categories. Re-running the import safely updates entries by their stable project IDs.
+
+Validate the data without importing it:
+
+~~~
+python manage.py import_project_library --dry-run
+~~~
+
+Rebuild the checked-in JSON from its editable source catalog:
+
+~~~
+python scripts/generate_project_catalog.py
+~~~
+
+Create an administrator account to add, edit, or remove project records in Django Admin at /admin/:
+
+~~~
+python manage.py createsuperuser
+~~~
+
+Student favorites, checked construction and experiment steps, saved experiment runs, and Physics Case Study activities are stored in a long-lived, browser-specific session. They do not require an account, but do not follow a student to another browser or device. Admins can review project content and session-level progress in Django Admin.
+
+The previous Ohm's law graph project remains available at /project/class-project/. The project library is at /project/, and project workspaces use /project/<project-slug>/.
+
+## Circuit Lab component library
+
+The Circuit Lab contains 82 electrical/electronic component models across passive parts, protection, switches, semiconductors, ICs, controllers, modules, sensors, displays, actuators, timing, power and connectors. Each item exposes named connection pins for wiring exercises. Important scope note: the built-in numerical simulator still evaluates the existing basic DC LED/resistor path; the wider catalogue is currently for schematic wiring and guided learning, not a full SPICE simulation of every listed device.
+
+## NASA Space Explorer
+
+Set `NASA_API_KEY` in the `.env` file beside `manage.py` for your own NASA API quota. Get a free key from https://api.nasa.gov/. Without a key, NASA's shared `DEMO_KEY` is used (30 requests/hour and 50/day per IP), so the asteroid and EPIC feeds can return HTTP 429 if the quota is exhausted. Successful NASA responses are cached, and the last good response is retained for temporary upstream failures. The APOD integration uses NASA's replacement WordPress endpoint because the legacy `/planetary/apod` API is scheduled to be archived on 1 December 2026.
+
+~~~
+$env:NASA_API_KEY = "your-NASA-key"
+python manage.py runserver
+~~~
+
+The home page's **Service status** panel calls `GET /api/health` for live checks. Gemini is checked with a real generation request against the configured model. NASA health first checks NeoWs and falls back to the public NASA Image and Video Library when the key-protected feed is rate-limited; asteroid and EPIC endpoints may still need a personal key. Firebase is reported as not configured because this app uses local SQLite and has no Firebase integration.
+
+## Gemini AI physics tutor
+
+The AI Tutor, Project Copilot, NASA topic explanations and lesson storyboard generation use the Google Gemini Developer API. Create a local `.env` file beside `manage.py` (recommended):
+
+~~~powershell
+Copy-Item .env.example .env
+notepad .env
+~~~
+
+Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/api-keys), then set `GEMINI_API_KEY` in `.env`. The default model is `gemini-3.8-flash`, a stable Gemini API model listed in Google's model catalog. Change `GEMINI_MODEL` only to a model available to your Google AI Studio project. The key stays on the Django server and is never sent to browser JavaScript. API quotas and billing depend on your Google AI Studio account. Never paste the key into chat or commit `.env` to source control.
+
+~~~powershell
+$env:GEMINI_API_KEY = "your-gemini-api-key"
+python manage.py runserver
+~~~
+
+The home page checks Gemini by making a small real generation request, rather than merely checking whether the key text exists. The service card reports a clear error for missing keys, invalid credentials, unavailable models, quota limits or network failures.
+
+### Question-to-visual lessons
+
+After the tutor answers, use **AI Science Lesson Studio** to set the learning objective, student level, subject, duration, narration language and voice, aspect ratio, resolution, and animation quality. Physics Hub saves a lesson plan and scene list, then starts a separate Django worker process so rendering does not hold the web request open. Job status and stage history are stored in SQLite. Students can preview scenes, play narration, ask a follow-up tied to the selected scene, and download the MP4 and captions when export completes.
+
+Model output is validated as structured scene data. The renderer uses application-owned Manim templates and does not execute Python generated by the model. The Django server needs access to Manim Community Edition and FFmpeg to export MP4. The scene preview and lesson outline still appear when those tools are missing; the job reports the missing renderer instead of claiming an export succeeded.
+
+On Windows, install the optional renderer into a Python 3.12 environment, then start the site with `MANIM_PYTHON` pointing at that environment. Current Manim Windows installation instructions may require additional system build tools; MathTex is not used by the Physics Hub templates, so a LaTeX installation is not required for these scenes.
+
+~~~powershell
+py -3.12 -m venv .venv-renderer
+.\.venv-renderer\Scripts\python.exe -m pip install -r requirements-rendering.txt
+$env:MANIM_PYTHON = (Resolve-Path .\.venv-renderer\Scripts\python.exe).Path
+$env:GEMINI_API_KEY = "your-gemini-api-key"
+python manage.py runserver
+~~~
+
+The renderer environment also installs `imageio-ffmpeg`; Physics Hub can use its bundled FFmpeg executable. If FFmpeg is installed separately, set `FFMPEG_BINARY` to its absolute path instead. Optional video narration is a separate service from the Gemini model. If you want narrated MP4 exports, set `OPENAI_TTS_API_KEY`; otherwise the AI Tutor and lesson planning still use Gemini, but MP4 narration will report that the optional speech service is not configured.
+
+## Project library sources and testing
+
+The library contains original Physics Hub investigations. It does not reproduce Science Buddies project descriptions, instructions, or images. Each guide links to a relevant Science Buddies subject collection; selected closely related concepts link to an individual project page. Difficulty, grade band, time, and estimated INR budgets are Physics Hub estimates.
+
+Run the library checks with:
+
+~~~
+python manage.py check
+python manage.py test site_app
+~~~
+
+## Pages
+
+| URL | What it has |
+|---|---|
+| / | Home with links to every section |
+| /space/ | Gravity, orbits, escape velocity, stars, black holes, NASA image search, and live NASA data |
+| /class-physics/ | Motion, Newton's laws, work and energy, Ohm's law, waves, and interactive solvers |
+| /electronics/ | Component guide, resistor calculators, circuit lessons, and electronics coach |
+| /project/ | Project library with instant search and category, difficulty, student level, budget, and sort filters |
+| /project/<slug>/ | Seven-tab project workspace, safety notes, construction guide, experiment procedure, saved results, favorites, and project-aware AI help |
+| /project/class-project/ | Original Ohm's law class project and live V-I graph |
+| /quiz/ | Multiple-choice questions, filtered by topic |
+| /physics-calculator/ | Interactive formula solver for mechanics, waves, electricity, thermal physics, optics and modern physics |
+| /ai-tutor/ | AI physics tutor and animated lesson builder |
+
+## Make it your own
+
+- Project records are in data/project_library.json. Update project content in site_app/models.py through Django Admin or edit the JSON and rerun the import command.
+- New category and project starter data can be edited in scripts/generate_project_catalog.py and regenerated into the JSON catalog.
+- Your Ohm's law project details live in site_app/project_data.py.
+- Quiz questions live in site_app/quiz_data.py.
+- The Case Study page has been removed from the navigation and routes.
+- Physics Calculator is a local JavaScript tool with 31 built-in formula solvers; it does not require an API key or internet connection.
+- Colours and layout variables are at the top of static/css/style.css.
+- For a new page, add a template, view, and route in site_app/urls.py.
+
+## Folder map
+
+~~~
+manage.py
+data/               JSON project library
+physicshub/         Django settings and root URL configuration
+site_app/           Models, views, admin, quiz/project data, import command
+scripts/            Repeatable project catalog generator
+templates/          Shared base layout and page templates
+static/css/         Site styles
+static/js/          Interactive demos, tutor, and project library/workspace
+~~~
+
+The project library uses SQLite. Run migrations and the import command after a clean checkout.
+
+
+## AI project visual guides
+
+Each of the 109 built-in physical projects includes a pre-rendered, project-specific engineering visual guide at `static/images/project-guides/<project-slug>.svg`. Open a project and select **AI Visual Guide** to view it immediately. Images are bundled with the source code; no image-generation button, API key, network request, or credits are needed. Each guide includes an assembled apparatus illustration, a numbered materials breakdown, and a short build-sequence panel. These are educational schematics, not dimensioned manufacturing drawings; follow each project’s written construction and safety instructions.
+
+Image generation is a separate optional feature and is not used by the Gemini-powered tutor or lesson planner. Images are generated only when the user presses the button; they are not generated for all 109 projects automatically. The illustration is a learning aid, not a dimensionally verified engineering plan.
+
+## Added learning sections
+
+- **Research Papers** (`/research-papers/`): searchable summaries of landmark physics papers, their main results, related equations and notes about model assumptions.
+- **Scientists** (`/scientists/`): searchable profiles covering major contributions, inventions/discoveries, representative formulas and real-world impact.
+
+Both sections are available from the top navigation and the home-page cards. The content is introductory; verify original publication details and formula conventions before using them in formal academic citations.
+
+
+## Research library and scientist profiles (expanded)
+- Research Papers now contains 158 curated entries spanning classical mechanics, optics, electromagnetism, thermodynamics, quantum physics, relativity, nuclear/particle physics, condensed matter, astrophysics and cosmology.
+- Each paper card includes author/team, year, field, a short study summary, a connected representative formula, a caution note and a Google Scholar discovery link.
+- Scientist profiles include 63 entries with lifespan, field, contribution and representative formula.
+- Scientist portrait assets are bundled locally in the static directory; the page does not need a Wikipedia API request to display them.
+- The formulas are learning-level relations connected to each subject; they are not guaranteed to appear in the original paper. Verify bibliographic metadata and equations against the primary source before formal academic citation.
+
+## Physics Calculator and database repair
+
+- **Physics Calculator** (`/physics-calculator/`) provides 31 formula solvers across mechanics, waves, electricity, thermal physics, optics and modern physics. Choose a formula, choose the unknown quantity, enter the remaining values in the displayed units and calculate.
+- A repair migration (`0005_repair_projectfavorite_table`) checks whether the local database is missing the `site_app_projectfavorite` table and recreates it when needed. This addresses older databases where migration history and the SQLite schema became inconsistent.
+- After replacing the project files, stop the server and run `python manage.py migrate` before starting it again. The first-run batch file also applies migrations automatically.

@@ -1,0 +1,49 @@
+PHYSICS HUB - DEBUG / VALIDATION NOTES
+
+What was checked on the supplied source:
+- All Python source files compile successfully (compileall).
+- All JavaScript files pass Node.js syntax validation (node --check).
+- data/project_library.json parses successfully and contains 12 categories and 109 projects.
+- Project IDs and project slugs are unique.
+- The source contains a Django test suite in site_app/tests.py.
+
+Important limitation:
+A full Django runtime test could not be executed in the inspection environment because Django and
+Gemini SDK packages were not installed and package download/network access was unavailable. Therefore
+this is not represented as a fully runtime-verified build. Run CHECK_PHYSICS_HUB.bat on Windows
+after setup to execute Django's system check, catalog validation, and the full automated test suite.
+
+Packaging cleanup:
+- Removed the bundled Windows .venv-renderer directory. Virtual environments are machine-specific
+  and should be recreated on the target PC.
+- Removed Python bytecode caches and the bundled SQLite database. The app creates its own database
+  with `manage.py migrate`; the catalog is imported with `manage.py import_project_library`.
+- Added START_PHYSICS_HUB.bat for repeatable setup and startup.
+- Added CHECK_PHYSICS_HUB.bat for runtime validation.
+
+Run:
+1. Extract the ZIP.
+2. Double-click START_PHYSICS_HUB.bat.
+3. Open http://127.0.0.1:8000/.
+4. To test later, stop the server and run CHECK_PHYSICS_HUB.bat.
+
+AI tutor features require GEMINI_API_KEY in a .env file beside manage.py.
+NASA features use NASA's DEMO_KEY unless NASA_API_KEY is configured.
+MP4 lesson rendering is optional and requires the separate renderer setup documented in README.md.
+
+
+FEATURE UPDATE (2026-12-01)
+- Expanded Circuit Lab from 14 to 82 component models (68 additions) with named pins and category headings.
+- Expanded component canvas height dynamically so large builds remain scrollable.
+- Kept the simulator scope explicit: numerical LED/DC-path calculation is still limited to the existing basic circuit model; the added components support wiring and learning but are not claimed as full SPICE models.
+- Hardened NASA data caching to retain the last successful response during upstream failures.
+- Updated APOD normalization for NASA's migrated WordPress endpoint and prevented article-page URLs from being used as image sources.
+- Added a public NASA Image and Video Library fallback for service health when key-protected NeoWs calls fail.
+- Added NASA DEMO_KEY quota guidance and personal-key setup notes.
+
+Validation after this update:
+- `node --check static/js/circuit_lab.js` passed.
+- `node --check static/js/space_nasa.js` passed.
+- `python -m compileall -q site_app physicshub` passed.
+- 82 component entries verified in source; no duplicate component type keys found.
+- Django runtime/API tests remain unexecuted in this environment because Django is not installed and package download is unavailable.
